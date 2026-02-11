@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Chat securely with Whispr">
+    <meta name="theme-color" content="#0f0c29">
+    <title>Chat - Whispr</title>
+    
+    <!-- Favicon -->
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔒</text></svg>">
+    
+    <!-- Styles -->
+    <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+    <div class="chat-page">
+        <!-- Header -->
+        <header class="chat-header">
+            <div class="chat-header-left">
+                <button class="menu-toggle" id="menuToggle" aria-label="Toggle menu">
+                    ☰
+                </button>
+                <a href="./profile.html" class="header-user-info" style="text-decoration: none; color: inherit;">
+                    <div class="header-avatar" id="currentUserAvatar">?</div>
+                    <div class="header-user-details">
+                        <span class="header-user-name" id="currentUserName">Loading...</span>
+                        <span class="header-user-email" id="currentUserEmail">...</span>
+                    </div>
+                </a>
+            </div>
+            
+            <div style="display: flex; align-items: center; gap: 12px;">
+                <a href="./profile.html" class="btn btn-icon" title="Profile" style="font-size: 1.2rem;">👤</a>
+                <div class="connection-status online" id="connectionStatus" title="Online">
+                    <span class="status-dot online"></span>
+                    <span>Online</span>
+                </div>
+                <button class="btn logout-btn" id="logoutBtn">Logout</button>
+            </div>
+        </header>
+
+        <!-- Main Chat Container -->
+        <div class="chat-container">
+            <!-- Sidebar -->
+            <aside class="sidebar" id="sidebar">
+                <div class="sidebar-header">
+                    <h2 class="sidebar-title">Messages</h2>
+                    <div class="search-box">
+                        <span class="search-icon">🔍</span>
+                        <input 
+                            type="text" 
+                            class="search-input" 
+                            id="searchUsers" 
+                            placeholder="Search users..."
+                            autocomplete="off"
+                        >
+                    </div>
+                </div>
+                
+                <div class="users-list" id="usersList">
+                    <div class="loading-users">Loading users...</div>
+                </div>
+            </aside>
+
+            <!-- Sidebar Overlay for Mobile -->
+            <div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+            <!-- Chat Area -->
+            <main class="chat-area" id="chatArea">
+                <!-- Chat Header Info -->
+                <div class="chat-header-info" id="chatHeader" style="display: none;">
+                    <!-- Populated dynamically -->
+                </div>
+
+                <!-- Messages Container -->
+                <div class="messages-container" id="messagesContainer">
+                    <div class="empty-chat">
+                        <div class="empty-icon">💬</div>
+                        <h3>Select a user to start chatting</h3>
+                        <p>Choose someone from the sidebar to begin a secure conversation</p>
+                    </div>
+                </div>
+
+                <!-- Message Input -->
+                <div class="message-input-container" id="messageInputContainer" style="display: none;">
+                    <form class="message-form" id="messageForm">
+                        <button type="button" class="btn btn-icon emoji-btn" id="emojiBtn" title="Add emoji">😊</button>
+                        <div class="message-input-wrapper">
+                            <textarea 
+                                class="message-input" 
+                                id="messageInput" 
+                                placeholder="Type a message..."
+                                rows="1"
+                                maxlength="1000"
+                            ></textarea>
+                        </div>
+                        <button type="submit" class="btn btn-icon send-btn" id="sendBtn" aria-label="Send message">
+                            ➤
+                        </button>
+                    </form>
+                    <!-- Emoji Picker -->
+                    <div class="emoji-picker" id="emojiPicker" style="display: none;">
+                        <div class="emoji-tabs">
+                            <button class="emoji-tab active" data-category="smileys">😀</button>
+                            <button class="emoji-tab" data-category="hearts">❤️</button>
+                            <button class="emoji-tab" data-category="hands">👋</button>
+                            <button class="emoji-tab" data-category="misc">✨</button>
+                        </div>
+                        <div class="emoji-grid" id="emojiGrid"></div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+    
+    <!-- App Scripts -->
+    <script src="../config/firebase.js"></script>
+    <script src="../js/crypto.js"></script>
+    <script src="../js/app.js"></script>
+    <script src="../js/auth.js"></script>
+    <script src="../js/chat.js"></script>
+
+    <!-- Initialize Current User Display & Logout Handler -->
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const session = whisprApp.getCurrentUser();
+            if (session) {
+                const avatarEl = document.getElementById('currentUserAvatar');
+                const nameEl = document.getElementById('currentUserName');
+                const emailEl = document.getElementById('currentUserEmail');
+                
+                if (avatarEl) {
+                    // Get initials (max 2 characters)
+                    const initials = session.displayName 
+                        ? session.displayName.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase()
+                        : session.email[0].toUpperCase();
+                    avatarEl.textContent = initials;
+                }
+                if (nameEl) {
+                    nameEl.textContent = session.displayName;
+                }
+                if (emailEl) {
+                    emailEl.textContent = session.email;
+                }
+            }
+
+            // Direct logout handler as backup
+            const logoutBtn = document.getElementById('logoutBtn');
+            if (logoutBtn) {
+                logoutBtn.addEventListener('click', async (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    try {
+                        await auth.signOut();
+                        whisprApp.clearSession();
+                        whisprApp.showNotification('Logged out successfully', 'info');
+                        setTimeout(() => {
+                            window.location.href = './login.html';
+                        }, 500);
+                    } catch (error) {
+                        console.error('Logout error:', error);
+                        whisprApp.showNotification('Error logging out', 'error');
+                    }
+                });
+            }
+        });
+    </script>
+</body>
+</html>
